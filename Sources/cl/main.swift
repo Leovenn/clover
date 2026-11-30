@@ -33,6 +33,7 @@ func run(_ arguments: [String]) throws -> Never {
 /// Becomes claude, running as the account.
 func launch(_ account: Account, _ arguments: [String]) throws -> Never {
     let claude = try ClaudeBinary.require()
+    store.shareMain(into: account)
     LaunchEnvironment.overrides(for: account, in: .currentDirectory()).forEach(Terminal.warn)
     try Spawn.exec(claude, arguments, env: LaunchEnvironment.make(for: account))
 }
@@ -42,6 +43,7 @@ func addAccount(_ arguments: [String]) throws {
     guard arguments.count == 1, let id = arguments.first else { throw CloverError("用法：cl add <名称>") }
     let claude = try ClaudeBinary.require()
     let account = try store.create(id)
+    store.shareMain(into: account)
     print("✓ 已创建 \(account.dir.path)")
     print("→ 以账号 \(id) 启动 Claude，请在其中完成登录，之后退出即可\n")
     Spawn.run(claude, [], env: LaunchEnvironment.make(for: account))

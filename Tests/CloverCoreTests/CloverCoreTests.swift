@@ -67,6 +67,60 @@ struct Sandbox {
     }
 }
 
+@Suite struct SharingTests {
+    let fm = FileManager.default
+
+    @Test func linksMainSkillsAndClaudeMd() throws {
+        let box = Sandbox()
+        try box.write("a", to: ".claude/skills/alpha/SKILL.md")
+        try box.write("x", to: ".claude/skills/synced/org/docx/SKILL.md")
+        try box.write("", to: ".claude/skills/.DS_Store")
+        try box.write("me", to: ".claude/CLAUDE.md")
+        let work = try box.store.create("work")
+
+        box.store.shareMain(into: work)
+        let skills = work.dir.appending(path: "skills").path
+
+        #expect(try fm.contentsOfDirectory(atPath: skills) == ["alpha"])
+        #expect(try fm.destinationOfSymbolicLink(atPath: skills + "/alpha") == box.store.mainDir.path + "/skills/alpha")
+        #expect(try String(contentsOf: work.dir.appending(path: "CLAUDE.md"), encoding: .utf8) == "me")
+    }
+
+    @Test func keepsWhatTheAccountHasOfItsOwn() throws {
+        let box = Sandbox()
+        try box.write("main", to: ".claude/skills/alpha/SKILL.md")
+        try box.write("main", to: ".claude/CLAUDE.md")
+        let work = try box.store.create("work")
+        try box.write("own", to: ".clover-accounts/work/skills/alpha/SKILL.md")
+        try box.write("own", to: ".clover-accounts/work/skills/synced/x/SKILL.md")
+        try box.write("own", to: ".clover-accounts/work/CLAUDE.md")
+
+        box.store.shareMain(into: work)
+
+        #expect(try String(contentsOf: work.dir.appending(path: "skills/alpha/SKILL.md"), encoding: .utf8) == "own")
+        #expect(try String(contentsOf: work.dir.appending(path: "CLAUDE.md"), encoding: .utf8) == "own")
+        #expect(fm.fileExists(atPath: work.dir.appending(path: "skills/synced/x/SKILL.md").path))
+    }
+
+    @Test func dropsLinksToWhatMainNoLongerHas() throws {
+        let box = Sandbox()
+        try box.write("a", to: ".claude/skills/alpha/SKILL.md")
+        try box.write("me", to: ".claude/CLAUDE.md")
+        try box.write("o", to: "elsewhere/other/SKILL.md")
+        let work = try box.store.create("work")
+        box.store.shareMain(into: work)
+        let skills = work.dir.appending(path: "skills").path
+        try fm.createSymbolicLink(atPath: skills + "/other", withDestinationPath: box.root.path + "/elsewhere/other")
+
+        try fm.removeItem(at: box.store.mainDir.appending(path: "skills/alpha"))
+        try fm.removeItem(at: box.store.mainDir.appending(path: "CLAUDE.md"))
+        box.store.shareMain(into: work)
+
+        #expect(try fm.contentsOfDirectory(atPath: skills) == ["other"])
+        #expect((try? fm.attributesOfItem(atPath: work.dir.appending(path: "CLAUDE.md").path)) == nil)
+    }
+}
+
 @Suite struct ClaudeConfigTests {
     @Test func readsIdentityAndMatchingQuota() throws {
         let box = Sandbox()
