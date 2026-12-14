@@ -49,17 +49,6 @@ struct Sandbox {
         #expect(throws: CloverError.self) { try store.create("-x") }
     }
 
-    @Test func countsSavedConversations() throws {
-        let box = Sandbox()
-        let work = try box.store.create("work")
-        try box.write("", to: ".clover-accounts/work/projects/-a/1.jsonl")
-        try box.write("", to: ".clover-accounts/work/projects/-a/2.jsonl")
-        try box.write("", to: ".clover-accounts/work/projects/-b/3.jsonl")
-        try box.write("", to: ".clover-accounts/work/projects/-b/memory/notes.md")
-
-        #expect(work.conversationCount == 3)
-    }
-
     @Test func mainCannotBeRemoved() throws {
         let box = Sandbox()
         try box.write("{}", to: ".claude/settings.json")
@@ -118,6 +107,60 @@ struct Sandbox {
 
         #expect(try fm.contentsOfDirectory(atPath: skills) == ["other"])
         #expect((try? fm.attributesOfItem(atPath: work.dir.appending(path: "CLAUDE.md").path)) == nil)
+    }
+
+    @Test func linksConversationsToMain() throws {
+        let box = Sandbox()
+        try box.write("{}", to: ".claude/settings.json")
+        let work = try box.store.create("work")
+
+        box.store.shareMain(into: work)
+
+        #expect(try fm.destinationOfSymbolicLink(atPath: work.dir.appending(path: "projects").path)
+            == box.store.mainDir.path + "/projects")
+        #expect(fm.fileExists(atPath: box.store.mainDir.appending(path: "projects").path))
+    }
+
+    @Test func movesTheAccountsConversationsIntoMain() throws {
+        let box = Sandbox()
+        try box.write("main", to: ".claude/projects/-b/2.jsonl")
+        try box.write("- [Same](same.md)\n- [Main](main.md)", to: ".claude/projects/-b/memory/MEMORY.md")
+        let work = try box.store.create("work")
+        try box.write("work", to: ".clover-accounts/work/projects/-a/1.jsonl")
+        try box.write("work", to: ".clover-accounts/work/projects/-b/3.jsonl")
+        try box.write("work", to: ".clover-accounts/work/projects/-b/memory/notes.md")
+        try box.write("- [Same](same.md)\n- [Notes](notes.md)\n", to: ".clover-accounts/work/projects/-b/memory/MEMORY.md")
+
+        box.store.shareMain(into: work)
+        let projects = box.store.mainDir.appending(path: "projects")
+
+        #expect(try fm.subpathsOfDirectory(atPath: projects.path).sorted()
+            == ["-a", "-a/1.jsonl", "-b", "-b/2.jsonl", "-b/3.jsonl", "-b/memory", "-b/memory/MEMORY.md", "-b/memory/notes.md"])
+        #expect(try String(contentsOf: projects.appending(path: "-b/memory/MEMORY.md"), encoding: .utf8)
+            == "- [Same](same.md)\n- [Main](main.md)\n- [Notes](notes.md)\n")
+        #expect(try fm.destinationOfSymbolicLink(atPath: work.dir.appending(path: "projects").path) == projects.path)
+    }
+
+    @Test func leavesConversationsAloneWhileTheAccountRuns() throws {
+        let box = Sandbox()
+        try box.write("{}", to: ".claude/settings.json")
+        let work = try box.store.create("work")
+        try box.write("work", to: ".clover-accounts/work/projects/-a/1.jsonl")
+        try box.write("{\"pid\": \(getpid())}", to: ".clover-accounts/work/sessions/\(getpid()).json")
+
+        box.store.shareMain(into: work)
+
+        #expect(fm.fileExists(atPath: work.dir.appending(path: "projects/-a/1.jsonl").path))
+        #expect((try? fm.destinationOfSymbolicLink(atPath: work.dir.appending(path: "projects").path)) == nil)
+    }
+
+    @Test func sharesNoConversationsWithoutMain() throws {
+        let box = Sandbox()
+        let work = try box.store.create("work")
+
+        box.store.shareMain(into: work)
+
+        #expect((try? fm.attributesOfItem(atPath: work.dir.appending(path: "projects").path)) == nil)
     }
 }
 

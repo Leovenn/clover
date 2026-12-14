@@ -9,8 +9,8 @@
 **简单**：日常只用五个命令：`cl`、`cl run`、`cl add`、`cl rm`、`cl ls`，外加卸载用的 `cl uninstall`。登录、恢复对话、MCP、插件这些都直接用官方 `claude`，因为 `cl` 会把所有参数原样交给它。
 
 **无副作用**
-- 账号之间相互隔离：每个账号有自己的登录、对话、设置和 MCP，只有 skills 和 `CLAUDE.md` 共用 `main` 的。多个账号可以同时运行，甚至可以在同一个目录里。
-- 你原来的 `~/.claude` 保持原样，Clover 也从不写入 Claude Code 的任何文件，只在其他账号里放指向 `main` 的 skills 和 `CLAUDE.md` 的链接。
+- 每个账号有自己的登录、设置和 MCP；对话、skills 和 `CLAUDE.md` 共用 `main` 的，一个账号停下的对话，另一个账号可以接着聊。多个账号可以同时运行，甚至可以在同一个目录里。
+- Clover 从不修改 Claude Code 的文件，只在其他账号里放指向 `main` 的 skills、`CLAUDE.md` 和对话的链接。唯一会挪动的，是账号以前自己存的对话：一次性移进 `main`。
 - 不读取、不保存、不刷新任何 token，Clover 自己也不发送任何请求。登录和查询额度都通过官方 `claude` 完成。
 - 没有常驻进程，不在后台轮询，不改你的 shell 配置。除了 macOS 为每个 App 记录的偏好设置，Clover 不保存任何自己的数据，`cl uninstall` 会清除它添加的一切。
 
@@ -70,13 +70,17 @@ cl uninstall          # 卸载 Clover，并删除 main 以外的所有账号
 
 你原来的 `~/.claude` 就是 `main` 账号，直接运行 `claude` 时用的还是它，和以前一样。
 
-恢复对话时，要用开这个对话的账号，例如 `cl run work -r`；知道对话 ID 时用 `cl run work -r <ID>`。
+每个账号都能看到所有对话：`cl run personal -r` 也会列出用 `work` 开始的对话，知道 ID 时用 `cl run personal -r <ID>`。
 
-## 共用 skills 和 CLAUDE.md
+## 与 main 共用
 
 每个账号都有 `main` 的 skills 和 `CLAUDE.md`。`cl` 每次启动账号时，会让它链接到 `~/.claude/skills` 和 `~/.claude/CLAUDE.md` 里现有的内容，并去掉 `main` 已经没有的链接。不管用什么工具在 `main` 里增删 skill，其他账号下次启动时都会跟着变。因为是链接，改了内容，所有账号立刻都是新的。
 
 账号自己的同名 skill 或 `CLAUDE.md` 优先于 `main` 的。`skills/synced` 是 Claude Code 为每个登录从 claude.ai 同步下来的，不会共用。
+
+对话存放在 `~/.claude/projects`，每个账号的 `projects` 都是指向它的链接。以前自己存过对话的账号，会在下次启动、且没有 Claude 在该账号上运行时，把对话移进去。如果 `main` 里已有同名文件，保留 `main` 的，账号的那份移到废纸篓；项目记忆的索引 `MEMORY.md` 例外，会把账号的条目补进 `main` 的。
+
+用另一个账号继续对话时，Claude Code 2.1.339 及以上版本会先询问，并可以在副本中继续。换账号后的第一条回复要重建提示缓存，会多用一些新账号的额度；部分模型用不了之前的思考过程，API 会直接略过，不会报错。`/rewind` 的检查点仍留在原来的账号里。
 
 ## 菜单栏
 
@@ -90,7 +94,7 @@ Claude Code 的所有数据都从 `CLAUDE_CONFIG_DIR` 指定的目录读取，�
 
 ## 卸载
 
-请运行 `cl uninstall`。它会通过 Claude Code 退出 `main` 以外所有账号的登录，把这些账号的文件夹移到废纸篓，然后删除 App。如果直接把 App 拖进废纸篓，这些账号的登录会留在钥匙串里。
+请运行 `cl uninstall`。它会通过 Claude Code 退出 `main` 以外所有账号的登录，把这些账号的文件夹移到废纸篓，然后删除 App。所有对话都留在 `main` 里。如果直接把 App 拖进废纸篓，这些账号的登录会留在钥匙串里。
 
 ## 说明
 

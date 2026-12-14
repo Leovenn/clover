@@ -52,8 +52,8 @@ public struct AccountStore: Sendable {
         return account
     }
 
-    /// Logs the account out through Claude Code, then moves its directory to the Trash.
-    /// `claude` is needed only for an account that is logged in.
+    /// Logs the account out through Claude Code, then moves its directory to the Trash. Its
+    /// conversations stay in main. `claude` is needed only for an account that is logged in.
     public func remove(_ account: Account, claude: URL?) async throws(CloverError) {
         try checkRemovable(account)
         if account.config().isLoggedIn {
@@ -61,6 +61,7 @@ public struct AccountStore: Sendable {
             let result = try await Subprocess.run(claude, ["auth", "logout"], env: LaunchEnvironment.make(for: account), timeout: .seconds(30))
             guard result.status == 0 else { throw CloverError("账号「\(account.id)」退出登录失败，未删除") }
         }
+        shareConversations(of: account)
         do {
             try FileManager.default.trashItem(at: account.dir, resultingItemURL: nil)
         } catch {

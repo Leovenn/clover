@@ -65,7 +65,7 @@ func removeAccount(_ arguments: [String]) async throws {
     guard arguments.count == 1, let id = arguments.first else { throw CloverError("用法：cl rm <名称>") }
     let account = try store.account(id)
     try store.checkRemovable(account)
-    guard Terminal.confirm("删除账号「\(id)」（\(describe(account.config()))）？将先退出登录，再把文件夹移到废纸篓") else {
+    guard Terminal.confirm("删除账号「\(id)」（\(describe(account.config()))）？将先退出登录，再把文件夹移到废纸篓，对话留在 main 里") else {
         print("未删除")
         return
     }

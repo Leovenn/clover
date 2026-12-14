@@ -2,7 +2,8 @@ import CloverCore
 import Foundation
 
 /// `cl uninstall`: removes everything Clover put on this Mac. Every account but `main` is
-/// logged out through Claude Code and moved to the Trash; `main` (~/.claude) is never touched.
+/// logged out through Claude Code and moved to the Trash; `main` (~/.claude) stays, with
+/// every account's conversations.
 enum Uninstall {
     static func run(_ store: AccountStore) async throws {
         let accounts = store.accounts().filter { !$0.isMain }
@@ -14,17 +15,16 @@ enum Uninstall {
 
         print("将卸载 Clover：")
         for account in accounts {
-            let count = account.conversationCount
-            print("  · 账号 \(account.id)（\(describe(account.config()))\(count > 0 ? " · \(count) 个对话" : "")）")
+            print("  · 账号 \(account.id)（\(describe(account.config()))）")
         }
         if accounts.contains(where: { $0.config().isLoggedIn }) {
             print("    → 先退出登录（无法撤销，之后需要重新登录）")
         }
         if !accounts.isEmpty {
-            print("    → 把文件夹移到废纸篓（对话记录可从废纸篓找回）")
+            print("    → 把文件夹移到废纸篓，对话留在 main 里")
         }
         print("  · 删除 " + ([app?.path, link?.path].compactMap(\.self) + ["Clover 的偏好设置"]).joined(separator: "、"))
-        print("  · 不会改动 main（~/.claude）\n")
+        print("  · 保留 main（~/.claude）和所有对话\n")
         guard Terminal.confirm("确定卸载？") else { return print("未卸载") }
 
         run("/usr/bin/pkill", "-x", "Clover")

@@ -9,8 +9,8 @@ Use several Claude Code accounts on one Mac, side by side, without mixing them u
 **Simple.** Five everyday commands: `cl`, `cl run`, `cl add`, `cl rm`, `cl ls`, plus `cl uninstall`. Everything else, from logging in and resuming to MCP and plugins, is the official `claude`, because `cl` passes every argument through unchanged.
 
 **No side effects.**
-- Each account is isolated: its own login, conversations, settings and MCP servers. Only skills and `CLAUDE.md` are shared, from `main`. Several accounts can run at once, even in the same folder.
-- Your existing `~/.claude` is left exactly as it is, and Clover never writes any of Claude Code's files. All it adds are the links to `main`'s skills and `CLAUDE.md` in the other accounts.
+- Each account has its own login, settings and MCP servers. Conversations, skills and `CLAUDE.md` are shared, from `main`, so one account can pick up where another stopped. Several accounts can run at once, even in the same folder.
+- Clover never edits Claude Code's files. All it adds are links to `main`'s skills, `CLAUDE.md` and conversations in the other accounts, and the only thing it moves is an account's earlier conversations, into `main`, once.
 - No token is read, stored or refreshed, and Clover sends no requests of its own. Logins and usage checks go through the official `claude`.
 - No daemon, no background polling, no changes to your shell profile. Clover keeps no data of its own beyond what macOS stores for any app, and `cl uninstall` removes everything it added.
 
@@ -70,13 +70,17 @@ cl uninstall          # remove Clover and every account except main
 
 Your existing `~/.claude` is the account `main`. Running `claude` directly still uses it, exactly as before.
 
-To resume a conversation, use the account that started it, for example `cl run work -r`, or `cl run work -r <id>` when you know its ID.
+Every account sees every conversation: `cl run personal -r` lists the ones started as `work` too, and `cl run personal -r <id>` resumes one by its ID.
 
-## Shared skills and CLAUDE.md
+## Shared with main
 
 Every account has `main`'s skills and `CLAUDE.md`. Each time `cl` starts an account, it links the account to whatever `~/.claude/skills` and `~/.claude/CLAUDE.md` hold, and drops the links to anything `main` no longer has. Add or remove a skill in `main`, through any tool, and the other accounts follow on their next start. Because they are links, an edit shows up in every account at once.
 
 An account's own skill or `CLAUDE.md` wins over `main`'s of the same name. `skills/synced`, which Claude Code fills from claude.ai for each login, is never shared.
+
+Conversations live in `~/.claude/projects`, and every account's `projects` is a link to it. An account that kept conversations of its own before has them moved there on its next start, once no Claude is running on it. Where `main` already has a file of the same name, `main`'s stays and the account's goes to the Trash, except a project's memory index `MEMORY.md`, which gets the account's entries added.
+
+Continuing a conversation on an account other than the one that started it, Claude Code 2.1.339 or later asks first, and can continue in a copy. The first reply on the new account rebuilds the prompt cache, so it uses more of that account's usage, and some models can't reuse the earlier thinking, which the API leaves out without an error. `/rewind` checkpoints stay with the account that made them.
 
 ## Menu bar
 
@@ -90,7 +94,7 @@ Usage comes from `claude -p /usage`, a local command that doesn't call the model
 
 ## Uninstall
 
-Run `cl uninstall`. It logs every account except `main` out through Claude Code, moves their folders to the Trash, and removes the app. Dragging the app to the Trash instead leaves those logins in the Keychain.
+Run `cl uninstall`. It logs every account except `main` out through Claude Code, moves their folders to the Trash, and removes the app. Every conversation stays in `main`. Dragging the app to the Trash instead leaves those logins in the Keychain.
 
 ## Note
 

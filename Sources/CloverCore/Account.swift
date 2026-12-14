@@ -18,16 +18,6 @@ public struct Account: Identifiable, Hashable, Sendable {
     /// What Claude Code has recorded about this account: who is logged in and the last quota reading.
     public func config() -> ClaudeConfig { ClaudeConfig(contentsOf: configFile) }
 
-    /// How many conversations Claude Code has saved here: one transcript per conversation
-    /// in projects/<project>/.
-    public var conversationCount: Int {
-        let fm = FileManager.default
-        let projects = (try? fm.contentsOfDirectory(at: dir.appending(path: "projects"), includingPropertiesForKeys: nil)) ?? []
-        return projects.reduce(0) { count, project in
-            count + ((try? fm.contentsOfDirectory(atPath: project.path)) ?? []).count { $0.hasSuffix(".jsonl") }
-        }
-    }
-
     /// Whether a Claude Code process is running on this account now, from the registry each
     /// process keeps in <dir>/sessions/<pid>.json.
     public var isRunning: Bool {
