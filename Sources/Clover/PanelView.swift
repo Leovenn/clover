@@ -1,68 +1,24 @@
-import AppKit
 import SwiftUI
 
-/// The menu bar panel: when the readings were taken, then one row per account. The list's
-/// height follows the number of accounts, never their contents, so a refresh that adds or
-/// drops a line cannot resize the panel; what does not fit scrolls. Beyond three accounts
-/// the list stops growing.
+/// The menu bar panel: one row per account over a footer.
 struct PanelView: View {
     let model: AppModel
-    /// About one account with both quota windows.
-    private static let maxVisibleRows = 3, rowHeight: CGFloat = 124
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            header
-            Divider()
             if model.claudeMissing {
                 notice("未找到 claude：请先在终端运行一次 cl，或确认 Claude Code 已安装")
             }
             if model.rows.isEmpty {
                 notice("还没有账号。登录 ~/.claude，或在终端运行 cl add <名称>")
+            } else {
+                AccountList(model: model)
             }
-            if !model.rows.isEmpty {
-                ScrollView { list }
-                    .frame(height: CGFloat(min(model.rows.count, Self.maxVisibleRows)) * Self.rowHeight)
-            }
+            Divider()
+            PanelFooter(model: model)
         }
         .frame(width: 340)
-    }
-
-    private var list: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(model.rows) { row in
-                if row.id != model.rows.first?.id { Divider() }
-                AccountRow(row: row, model: model)
-            }
-        }
-    }
-
-    private var header: some View {
-        HStack {
-            TimelineView(.everyMinute) { _ in
-                Text(status).font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer()
-            Button { model.refresh(force: true) } label: {
-                Image(systemName: "arrow.clockwise")
-                    .symbolEffect(.rotate, options: .repeat(.continuous), isActive: model.isRefreshing)
-            }
-            .help("刷新额度")
-            Menu {
-                Button("退出 Clover") { NSApp.terminate(nil) }
-            } label: { Image(systemName: "gearshape") }
-                .menuIndicator(.hidden)
-                .fixedSize()
-        }
-        .buttonStyle(.borderless)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-    }
-
-    private var status: String {
-        if model.isRefreshing { return "正在刷新…" }
-        guard let date = model.lastUpdated else { return "尚无额度读数" }
-        return "\(Elapsed.text(since: date))更新"
+        .id(model.openings)
     }
 
     private func notice(_ text: String) -> some View {
@@ -70,6 +26,52 @@ struct PanelView: View {
             .font(.callout)
             .foregroundStyle(.secondary)
             .padding(14)
+    }
+}
+
+/// The accounts. The height follows their number, never their contents, so a refresh that adds
+/// or drops a line cannot resize the panel; what does not fit scrolls. Beyond three accounts it
+/// stops growing, and the next one's name shows that there is more.
+private struct AccountList: View {
+    let model: AppModel
+    @State private var hovered: String?
+    @Namespace private var highlight
+    /// One account with both quota windows, and the divider under it.
+    private static let maxVisibleRows = 3, rowHeight: CGFloat = 121, peek: CGFloat = 28
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(model.rows.enumerated()), id: \.element.id) { index, row in
+                    if index > 0 { Divider() }
+                    AccountRow(row: row, index: index, model: model)
+                        .background { if hovered == row.id { rowHighlight } }
+                        .contentShape(.rect)
+                        .onHover { inside in
+                            withAnimation(.smooth(duration: 0.22)) {
+                                if inside { hovered = row.id } else if hovered == row.id { hovered = nil }
+                            }
+                        }
+                }
+            }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(height: height)
+        .padding(.top, 4)
+    }
+
+    private var height: CGFloat {
+        model.rows.count > Self.maxVisibleRows
+            ? CGFloat(Self.maxVisibleRows) * Self.rowHeight + Self.peek
+            : CGFloat(model.rows.count) * Self.rowHeight - 1
+    }
+
+    /// Shared by all rows, so it glides from one to the next.
+    private var rowHighlight: some View {
+        RoundedRectangle(cornerRadius: 10)
+            .fill(.primary.opacity(0.045))
+            .padding(4)
+            .matchedGeometryEffect(id: "row", in: highlight)
     }
 }
 

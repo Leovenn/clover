@@ -4,6 +4,7 @@ import SwiftUI
 /// One account: who is logged in, then each quota window as a large percentage over a bar.
 struct AccountRow: View {
     let row: AppModel.Row
+    let index: Int
     let model: AppModel
 
     var body: some View {
@@ -19,6 +20,7 @@ struct AccountRow: View {
     private var title: some View {
         HStack(spacing: 6) {
             Circle().fill(dotColor).frame(width: 7, height: 7)
+                .background { if isRefreshing { Ripple(color: dotColor) } }
             Text(row.account.id).font(.title3.weight(.semibold))
             if case .loggedOut = row.status {
                 Text("未登录 · 运行 cl run \(row.account.id) 后 /login").font(.caption).foregroundStyle(.secondary)
@@ -38,24 +40,29 @@ struct AccountRow: View {
         case .apiBilling:
             Text("API 计费").font(.caption).foregroundStyle(.secondary)
         case .ok, .failed:
-            if let email = row.config.identity?.email {
+            // In the email's place, so that a failure does not make the row taller.
+            if case .failed(let message) = row.status {
+                Text(failureText(message)).font(.caption).foregroundStyle(.red).lineLimit(1).help(failureText(message))
+            } else if let email = row.config.identity?.email {
                 Text(email).font(.caption).foregroundStyle(.secondary)
             }
             if let quota = row.config.quota {
                 VStack(spacing: 8) {
-                    QuotaWindow(title: "5 小时", window: quota.fiveHour, resetStyle: .countdown)
-                    QuotaWindow(title: "本周", window: quota.sevenDay, resetStyle: .weekday)
+                    QuotaWindow(title: "5 小时", window: quota.fiveHour, resetStyle: .countdown,
+                                isRefreshing: isRefreshing, delay: delay)
+                    QuotaWindow(title: "本周", window: quota.sevenDay, resetStyle: .weekday,
+                                isRefreshing: isRefreshing, delay: delay + 0.06)
                 }
                 .padding(.top, 6)
-                .opacity(isFailed ? 0.45 : 1)
-            }
-            if case .failed(let message) = row.status {
-                Text(failureText(message)).font(.caption).foregroundStyle(.red).lineLimit(2).padding(.top, 2)
+                .opacity(row.hasFailed ? 0.45 : 1)
             }
         }
     }
 
-    private var isFailed: Bool { if case .failed = row.status { true } else { false } }
+    private var isRefreshing: Bool { model.isRefreshing(row) }
+
+    /// The bars run out one after another, from the top of the panel down.
+    private var delay: Double { 0.08 + Double(index) * 0.09 }
 
     private func failureText(_ message: String) -> String {
         guard let fetchedAt = row.config.quota?.fetchedAt else { return "刷新失败：\(message)" }
@@ -75,6 +82,7 @@ struct AccountRow: View {
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
+            .modifier(HoverCircle())
     }
 
     @ViewBuilder private var actionItems: some View {
@@ -93,6 +101,10 @@ private struct QuotaWindow: View {
     let title: String
     let window: ClaudeConfig.Window?
     let resetStyle: ResetStyle
+    let isRefreshing: Bool
+    let delay: Double
+    @State private var isFilled = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         // Re-evaluated every minute, so the countdown runs and a window that ends turns empty.
@@ -100,22 +112,31 @@ private struct QuotaWindow: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("\(title) \(Int(percent.rounded()))%").font(.headline.monospacedDigit())
+                        .contentTransition(.numericText(value: percent))
                     Spacer()
                     Text(resetText).font(.caption).foregroundStyle(.secondary)
                 }
                 bar.padding(.top, 5)
             }
+            .animation(.smooth(duration: 0.6), value: percent)
         }
     }
 
     /// Drawn rather than a ProgressView, which shows an accent-colored nub at 0% whatever the tint.
+    /// The figure is right from the first frame; the bar runs out to it.
     private var bar: some View {
         Capsule().fill(.quaternary)
             .frame(height: 6)
             .overlay(alignment: .leading) {
                 GeometryReader { geo in
-                    Capsule().fill(tint).frame(width: geo.size.width * min(percent, 100) / 100)
+                    Capsule().fill(tint)
+                        .overlay { if isRefreshing { Sheen() } }
+                        .clipShape(.capsule)
+                        .frame(width: isFilled ? geo.size.width * min(percent, 100) / 100 : 0)
                 }
+            }
+            .onAppear {
+                withAnimation(reduceMotion ? nil : .smooth(duration: 0.6).delay(delay)) { isFilled = true }
             }
     }
 

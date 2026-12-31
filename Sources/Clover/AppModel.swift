@@ -16,14 +16,18 @@ final class AppModel {
         /// As Claude Code reports it, else as its cached profile has it.
         let plan: String?
         var id: String { account.id }
+        var hasFailed: Bool { if case .failed = status { true } else { false } }
     }
 
     private(set) var rows: [Row] = []
     /// Closes the panel, which floats above dialogs.
     var closePanel: () -> Void = {}
     private(set) var claudeMissing = false
+    /// How often the panel has opened: each opening starts its view afresh.
+    private(set) var openings = 0
 
     var isRefreshing: Bool { !refreshing.isEmpty }
+    func isRefreshing(_ row: Row) -> Bool { refreshing.contains(row.id) }
     /// When the newest quota reading was taken.
     var lastUpdated: Date? { rows.compactMap(\.config.quota?.fetchedAt).max() }
 
@@ -39,7 +43,13 @@ final class AppModel {
 
     // MARK: Panel
 
-    /// After `reload`, once the panel is up: quotas that are due refresh in the background.
+    /// Before the panel sizes itself to its rows.
+    func panelWillOpen() {
+        openings += 1
+        reload()
+    }
+
+    /// Once the panel is up: quotas that are due refresh in the background.
     func panelOpened() async {
         if claude == nil { claude = ClaudeBinary.find() }
         if claude == nil { claude = await ClaudeBinary.findThroughLoginShell() }
