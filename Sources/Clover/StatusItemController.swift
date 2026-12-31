@@ -39,7 +39,7 @@ final class StatusItemController: NSObject {
 
     private func close() {
         guard panel.isVisible else { return }
-        panel.dismiss()
+        panel.dismiss { [model] in model.panelClosed() }
         item.button?.highlight(false)
         if let outsideClicks { NSEvent.removeMonitor(outsideClicks) }
         outsideClicks = nil
@@ -121,14 +121,17 @@ final class FloatingPanel: NSPanel {
         }
     }
 
-    func dismiss() {
+    func dismiss(completion: @escaping @MainActor () -> Void) {
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.16
             context.timingFunction = CAMediaTimingFunction(name: .easeIn)
             animator().setFrame(frame.offsetBy(dx: 0, dy: 4), display: true)
             animator().alphaValue = 0
         } completionHandler: {
-            MainActor.assumeIsolated { self.orderOut(nil) }
+            MainActor.assumeIsolated {
+                self.orderOut(nil)
+                completion()
+            }
         }
     }
 

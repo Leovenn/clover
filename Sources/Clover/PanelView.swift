@@ -5,6 +5,10 @@ struct PanelView: View {
     let model: AppModel
 
     var body: some View {
+        if model.isPanelOpen { content }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 0) {
             if model.claudeMissing {
                 notice("未找到 claude：请先在终端运行一次 cl，或确认 Claude Code 已安装")
@@ -18,7 +22,6 @@ struct PanelView: View {
             PanelFooter(model: model)
         }
         .frame(width: 340)
-        .id(model.openings)
     }
 
     private func notice(_ text: String) -> some View {

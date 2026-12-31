@@ -23,8 +23,9 @@ final class AppModel {
     /// Closes the panel, which floats above dialogs.
     var closePanel: () -> Void = {}
     private(set) var claudeMissing = false
-    /// How often the panel has opened: each opening starts its view afresh.
-    private(set) var openings = 0
+    /// The panel has content only while it is open: each opening starts it afresh, and nothing
+    /// goes on animating once it is closed.
+    private(set) var isPanelOpen = false
 
     var isRefreshing: Bool { !refreshing.isEmpty }
     func isRefreshing(_ row: Row) -> Bool { refreshing.contains(row.id) }
@@ -45,8 +46,12 @@ final class AppModel {
 
     /// Before the panel sizes itself to its rows.
     func panelWillOpen() {
-        openings += 1
+        isPanelOpen = true
         reload()
+    }
+
+    func panelClosed() {
+        isPanelOpen = false
     }
 
     /// Once the panel is up: quotas that are due refresh in the background.

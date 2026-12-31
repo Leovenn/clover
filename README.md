@@ -18,8 +18,8 @@ Use several Claude Code accounts on one Mac, side by side, without mixing them u
 
 | | Measured |
 | --- | --- |
-| Download | 815 KB (app 1.6 MB) |
-| Memory | about 25 MB |
+| Download | 901 KB (app 2.0 MB) |
+| Memory | about 32 MB |
 | CPU with the panel closed | about 0% |
 | Time `cl` adds before Claude Code starts | about 7 ms; then it *becomes* `claude`, leaving no process behind |
 | Usage refresh | only when you open the panel, at most once a minute, no tokens used |
